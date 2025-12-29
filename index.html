@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="sl">
+<head>
+    <meta charset="UTF-8">
+    <title>Svetovni Radio Map - Live</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body, html { margin: 0; padding: 0; height: 100%; background: #0b0e14; }
+        #map { height: 100vh; width: 100vw; }
+        .glass { background: rgba(15, 23, 42, 0.95); backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.1); }
+    </style>
+</head>
+<body>
+    <div id="map"></div>
+    <div id="ui-top" class="fixed top-6 left-1/2 -translate-x-1/2 z-[1000] w-full max-w-sm px-4">
+        <div class="glass p-3 rounded-2xl shadow-2xl text-center">
+            <h1 class="text-white font-black tracking-tighter">RADIO <span class="text-green-500">LIVE</span></h1>
+            <p id="status" class="text-[10px] text-green-500 font-mono mt-1 uppercase italic">Nalaganje postaj...</p>
+        </div>
+    </div>
+    <div class="fixed bottom-10 left-1/2 -translate-x-1/2 z-[1000] w-full max-w-md px-4">
+        <div id="player" class="glass p-6 rounded-3xl shadow-2xl border-b-4 border-green-500 opacity-0 translate-y-10 transition-all">
+            <div class="flex items-center gap-4">
+                <div id="vis" class="w-12 h-12 bg-green-600 rounded-full flex items-center justify-center shadow-lg">
+                    <svg class="w-6 h-6 text-white" fill="currentColor" viewBox="0 0 20 20"><path d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zM7 8a1 1 0 012 0v4a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v4a1 1 0 102 0V8a1 1 0 00-1-1z"></path></svg>
+                </div>
+                <div class="flex-1 min-w-0 text-white">
+                    <h2 id="st-name" class="font-bold truncate text-lg">Izberi piko</h2>
+                    <p id="st-loc" class="text-green-500 text-xs font-bold uppercase"></p>
+                </div>
+                <audio id="audio" crossorigin="anonymous"></audio>
+                <button onclick="toggleAudio()" class="w-14 h-14 bg-white rounded-full flex items-center justify-center shadow-xl active:scale-90 transition">
+                    <svg id="p-icon" class="w-8 h-8 text-black" fill="currentColor" viewBox="0 0 20 20"><path d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z"></path></svg>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const map = L.map('map', { zoomControl: false }).setView([45.8, 15.9], 6);
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png').addTo(map);
+        const markers = L.layerGroup().addTo(map);
+        const audio = document.getElementById('audio');
+
+        async function load() {
+            try {
+                const res = await fetch("https://de1.api.radio-browser.info/json/stations/search?has_geo_info=true&limit=1000&order=clickcount&reverse=true");
+                const data = await res.json();
+                data.forEach(s => {
+                    if (s.geo_lat && s.geo_long) {
+                        const m = L.circleMarker([s.geo_lat, s.geo_long], {
+                            radius: 7, fillColor: "#22c55e", color: "#fff", weight: 1, fillOpacity: 0.8
+                        }).addTo(markers);
+                        m.on('click', () => {
+                            audio.src = s.url_resolved.replace("http://", "https://");
+                            audio.play();
+                            document.getElementById('player').classList.remove('opacity-0', 'translate-y-10');
+                            document.getElementById('st-name').innerText = s.name;
+                            document.getElementById('st-loc').innerText = s.country;
+                        });
+                    }
+                });
+                document.getElementById('status').innerText = "POVEZANO: " + data.length + " POSTAJ";
+            } catch (e) { document.getElementById('status').innerText = "NAPAKA PRI POVEZAVI"; }
+        }
+        function toggleAudio() { if (audio.paused) audio.play(); else audio.pause(); }
+        load();
+    </script>
+</body>
+</html>
